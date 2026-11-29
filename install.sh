@@ -432,6 +432,15 @@ declare -A repos=(
     ["SSTImap"]="vladko312/SSTImap"
 )
 
+# Optional commit pins for cloned repos whose upstream HEAD is broken.
+# After each pull the repo is checked out at the pinned commit (detached HEAD);
+# the next run returns to the default branch, pulls, and re-applies the pin.
+# Remove an entry once upstream is fixed.
+declare -A repo_pins=(
+    # 410b171 ("New regex") drops a comma in swaggerspy.py -> SyntaxError at import.
+    ["SwaggerSpy"]="100b0756776ff9d159ad2f4b108300e8dbee086f"
+)
+
 # Function to display the banner
 function banner() {
     printf "\n"
@@ -710,6 +719,19 @@ function install_tools() {
             ((++repo_fail))
             double_check=true
             continue
+        fi
+
+        # Apply a commit pin when upstream HEAD is known to be broken
+        if [[ -n "${repo_pins[$repo]:-}" ]]; then
+            if git -c advice.detachedHead=false checkout -q "${repo_pins[$repo]}" &>/dev/null; then
+                msg_warn "[$repos_step/$total_repo] $repo pinned to ${repo_pins[$repo]:0:7}"
+            else
+                msg_err "[$repos_step/$total_repo] $repo: failed to check out pinned commit ${repo_pins[$repo]:0:7}"
+                failed_repos+=("$repo")
+                ((++repo_fail))
+                double_check=true
+                continue
+            fi
         fi
 
         # Install requirements inside a virtual environment
