@@ -632,14 +632,26 @@ function third_party_misconfigs() {
         # Extract company name from domain
         company_name=$(unfurl format %r <<<"$domain")
 
+        # Company-name permutations multiply requests across every service and
+        # can run for hours; keep them opt-in (or --deep) and bound each run.
+        local mm_permutations="false"
+        if [[ ${THIRD_PARTIES_PERMUTATIONS:-false} == true ]] || [[ $DEEP == true ]]; then
+            mm_permutations="true"
+        fi
+        local -a mm_timeout=()
+        local mm_timeout_val="${THIRD_PARTIES_TIMEOUT:-20m}"
+        if [[ -n ${TIMEOUT_CMD:-} ]] && [[ $mm_timeout_val != "0" ]]; then
+            mm_timeout=("$TIMEOUT_CMD" -k 30s "$mm_timeout_val")
+        fi
+
         # Run misconfig-mapper in a subshell to avoid CWD pollution
         (
             cd "${tools}/misconfig-mapper" || exit 1
             run_command misconfig-mapper -update-templates 1>>"$LOGFILE"
-            run_command misconfig-mapper -target "$domain" -as-domain true -permutations false -skip-ssl \
-                -service "*" -verbose 0 | anew -q "${dir}/osint/3rdparts_misconfigurations.txt"
-            run_command misconfig-mapper -target "$company_name" -skip-ssl -verbose 0 -service "*" \
-                | anew -q "${dir}/osint/3rdparts_misconfigurations.txt"
+            run_command "${mm_timeout[@]}" misconfig-mapper -target "$domain" -as-domain true -permutations false -skip-ssl \
+                -service "*" -verbose 0 2>>"$LOGFILE" | anew -q "${dir}/osint/3rdparts_misconfigurations.txt"
+            run_command "${mm_timeout[@]}" misconfig-mapper -target "$company_name" -permutations "$mm_permutations" -skip-ssl \
+                -verbose 0 -service "*" 2>>"$LOGFILE" | anew -q "${dir}/osint/3rdparts_misconfigurations.txt"
         )
 
         end_func "Results are saved in $domain/osint/3rdparts_misconfigurations.txt" "${FUNCNAME[0]}"
