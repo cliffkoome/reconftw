@@ -165,12 +165,16 @@ function start() {
     # functions. Guarded against unset called_fn_dir and skipped under
     # FORCE_RESCAN (Step C already wiped any orphans there).
     if [[ -n "${called_fn_dir:-}" ]] && [[ "${FORCE_RESCAN:-false}" != "true" ]]; then
-        local -a _leftover
-        mapfile -t _leftover < <(ls -1 "${called_fn_dir}"/.inprogress_* 2>/dev/null)
+        # Glob instead of `ls`: with no sentinels, `ls` exits 2 and the ERR
+        # trap logs a spurious "ERR(2) @ start" line on every clean start.
+        local -a _leftover=()
+        local _f
+        for _f in "${called_fn_dir}"/.inprogress_*; do
+            [[ -e $_f ]] && _leftover+=("$_f")
+        done
         if ((${#_leftover[@]} > 0)); then
             local _prefix="${called_fn_dir}/.inprogress_"
             local -a _names=()
-            local _f
             for _f in "${_leftover[@]}"; do
                 _names+=("${_f#"$_prefix"}")
             done
