@@ -1352,6 +1352,18 @@ function initial_setup() {
         fi
     done
 
+    # Derive the normal-mode DNS brute list from the frequency-ranked n0kovo list.
+    # Only create it when missing so a custom subs_wordlist is never overwritten.
+    if [[ -n "${subs_wordlist:-}" && ! -s "$subs_wordlist" && -s "${subs_wordlist_big:-}" ]]; then
+        if head -n "${SUBS_WORDLIST_TOP:-100000}" "$subs_wordlist_big" >"${subs_wordlist}.tmp" 2>/dev/null; then
+            mv -f "${subs_wordlist}.tmp" "$subs_wordlist"
+            msg_ok "subs_wordlist generated (top ${SUBS_WORDLIST_TOP:-100000} of $(basename "$subs_wordlist_big"))"
+        else
+            rm -f "${subs_wordlist}.tmp"
+            msg_warn "[!] Failed to generate ${subs_wordlist}"
+        fi
+    fi
+
     # (removed) kiterunner routes tarball handling
 
     # Make axiom_config.sh executable

@@ -1183,6 +1183,27 @@ function ensure_wordlist_file() {
     return 1
 }
 
+# Create <dest> from the first <count> lines of the frequency-ranked <source>
+# wordlist when <dest> does not exist yet. Never overwrites an existing file,
+# so a custom subs_wordlist is left untouched (delete it to regenerate).
+# Usage: ensure_top_wordlist <dest> <source> <count>
+function ensure_top_wordlist() {
+    local dest="$1" src="$2" count="$3"
+    [[ -n "$dest" && -n "$src" ]] || return 1
+    [[ "$count" =~ ^[1-9][0-9]*$ ]] || return 1
+    [[ -s "$dest" ]] && return 0
+    [[ -s "$src" ]] || return 1
+
+    mkdir -p "$(dirname "$dest")" 2>/dev/null || true
+    local tmp="${dest}.tmp.$$"
+    if head -n "$count" "$src" >"$tmp" 2>/dev/null && [[ -s "$tmp" ]]; then
+        mv -f "$tmp" "$dest"
+        return 0
+    fi
+    rm -f "$tmp" 2>/dev/null || true
+    return 1
+}
+
 ###############################################################################################################
 ####################################### CHECKPOINT SYSTEM #####################################################
 ###############################################################################################################

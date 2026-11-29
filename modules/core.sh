@@ -422,6 +422,8 @@ function tools_installed() {
     # Some vendored wordlists are stored compressed to keep the repo small.
     # Expand them on-demand before checking tool/file presence.
     ensure_wordlist_file "${subs_wordlist:-}" || true
+    # Normal-mode subs list is derived from the ranked big list (see reconftw.cfg).
+    ensure_top_wordlist "${subs_wordlist:-}" "${subs_wordlist_big:-}" "${SUBS_WORDLIST_TOP:-100000}" || true
 
     # Check environment variables
     local env_vars=("GOPATH" "GOROOT" "PATH")
